@@ -1,0 +1,461 @@
+:root {
+    --p: #6b1f93;
+    --p2: #8a2fb0;
+    --pd: #3d0f5c;
+    --gold: #f6b43c;
+    --ink: #2a1236;
+    --mut: #6d6377;
+    box-sizing: border-box
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Vazirmatn, Tahoma, sans-serif;
+    color: var(--ink);
+    background: linear-gradient(135deg, #2b1745 0%, #6b1f93 45%, #b4608f 75%, #e08a78 100%);
+    background-size: 300% 300%;
+    animation: bgShift 14s ease infinite;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    overflow-x: hidden
+}
+
+@keyframes bgShift {
+    0%,
+    100% {
+        background-position: 0% 50%
+    }
+
+    50% {
+        background-position: 100% 50%
+    }
+}
+
+/* floating background shapes */
+.blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: .45;
+    z-index: 0;
+    animation: drift 16s ease-in-out infinite alternate
+}
+
+.blob.b1 {
+    width: 340px;
+    height: 340px;
+    background: #f6b43c;
+    top: -80px;
+    right: -60px
+}
+
+.blob.b2 {
+    width: 420px;
+    height: 420px;
+    background: #8a2fb0;
+    bottom: -140px;
+    left: -100px;
+    animation-delay: -6s
+}
+
+.blob.b3 {
+    width: 240px;
+    height: 240px;
+    background: #e08a78;
+    top: 40%;
+    left: 20%;
+    animation-delay: -11s;
+    opacity: .3
+}
+
+@keyframes drift {
+    0% {
+        transform: translate(0, 0) scale(1)
+    }
+
+    50% {
+        transform: translate(-50px, 40px) scale(1.15)
+    }
+
+    100% {
+        transform: translate(40px, -30px) scale(.95)
+    }
+}
+
+/* floating particles */
+.particle {
+    position: fixed;
+    bottom: -20px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .35);
+    z-index: 0;
+    animation: rise linear infinite
+}
+
+@keyframes rise {
+    0% {
+        transform: translateY(0);
+        opacity: 0
+    }
+
+    10% {
+        opacity: .8
+    }
+
+    90% {
+        opacity: .5
+    }
+
+    100% {
+        transform: translateY(-110vh);
+        opacity: 0
+    }
+}
+
+/* card */
+.card {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255, 255, 255, .92);
+    backdrop-filter: blur(14px);
+    border-radius: 24px;
+    padding: 40px 36px 32px;
+    box-shadow: 0 24px 60px rgba(30, 10, 50, .45);
+    animation: cardIn .7s cubic-bezier(.2, .9, .3, 1.2) both
+}
+
+@keyframes cardIn {
+    from {
+        opacity: 0;
+        transform: translateY(40px) scale(.94)
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1)
+    }
+}
+
+.card-head {
+    text-align: center;
+    margin-bottom: 26px
+}
+
+.logo-img {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    object-fit: cover;
+    box-shadow: 0 8px 20px rgba(107, 31, 147, .35);
+    animation: logoPop .6s .2s cubic-bezier(.2, .9, .3, 1.4) both
+}
+
+@keyframes logoPop {
+    from {
+        opacity: 0;
+        transform: scale(.4) rotate(-12deg)
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1) rotate(0)
+    }
+}
+
+.card-head h1 {
+    margin: 14px 0 4px;
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--pd)
+}
+
+.card-head p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--mut)
+}
+
+/* floating-label fields */
+.field {
+    position: relative;
+    margin-bottom: 20px
+}
+
+.field input {
+    width: 100%;
+    border: 1.5px solid #e3dbea;
+    border-radius: 12px;
+    padding: 18px 44px 8px 16px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--ink);
+    background: #faf8fc;
+    outline: none;
+    transition: border-color .25s ease, box-shadow .25s ease, background .25s ease
+}
+
+.field label {
+    position: absolute;
+    top: 15px;
+    right: 16px;
+    font-size: 13px;
+    color: var(--mut);
+    pointer-events: none;
+    transition: all .22s ease;
+    transform-origin: right center
+}
+
+.field input:focus,
+.field input:not(:placeholder-shown) {
+    border-color: var(--p2);
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(138, 47, 176, .12)
+}
+
+.field input:focus+label,
+.field input:not(:placeholder-shown)+label {
+    top: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--p2)
+}
+
+.field .toggle {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: 0;
+    font-size: 17px;
+    cursor: pointer;
+    padding: 6px;
+    opacity: .6;
+    transition: opacity .2s, transform .2s
+}
+
+.field .toggle:hover {
+    opacity: 1;
+    transform: translateY(-50%) scale(1.15)
+}
+
+/* password strength (signup) */
+.strength {
+    display: flex;
+    gap: 6px;
+    margin: -10px 0 18px
+}
+
+.strength span {
+    flex: 1;
+    height: 4px;
+    border-radius: 4px;
+    background: #ece4f4;
+    transition: background .3s
+}
+
+.strength span.on1 {
+    background: #d3274c
+}
+
+.strength span.on2 {
+    background: var(--gold)
+}
+
+.strength span.on3 {
+    background: #2ea86b
+}
+
+/* row helpers */
+.row-between {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    margin: -6px 0 18px
+}
+
+.row-between a,
+.switch a {
+    color: var(--p2);
+    font-weight: 700;
+    text-decoration: none;
+    transition: color .2s
+}
+
+.row-between a:hover,
+.switch a:hover {
+    color: var(--pd);
+    text-decoration: underline
+}
+
+.err {
+    font-size: 11px;
+    color: #d3274c;
+    margin: -12px 0 14px;
+    min-height: 14px;
+    opacity: 0;
+    transition: opacity .2s
+}
+
+.err.show {
+    opacity: 1
+}
+
+/* submit button */
+.btn {
+    position: relative;
+    width: 100%;
+    border: 0;
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: inherit;
+    color: #fff;
+    background: linear-gradient(90deg, var(--pd), var(--p2));
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform .25s ease, box-shadow .25s ease, filter .25s ease
+}
+
+.btn::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: -80%;
+    width: 55%;
+    height: 100%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent);
+    transform: skewX(-20deg);
+    transition: right .55s ease
+}
+
+.btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(107, 31, 147, .45);
+    filter: brightness(1.08)
+}
+
+.btn:hover::after {
+    right: 130%
+}
+
+.btn:active {
+    transform: translateY(0) scale(.98)
+}
+
+.btn.loading {
+    pointer-events: none;
+    filter: saturate(.6)
+}
+
+.btn .spinner {
+    display: none;
+    width: 18px;
+    height: 18px;
+    border: 2.5px solid rgba(255, 255, 255, .4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin-inline-start: 8px;
+    vertical-align: -4px
+}
+
+.btn.loading .spinner {
+    display: inline-block
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg)
+    }
+}
+
+/* success state */
+.success {
+    display: none;
+    text-align: center;
+    padding: 14px 0 4px;
+    animation: cardIn .5s ease both
+}
+
+.success.show {
+    display: block
+}
+
+.success .tick {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    background: #2ea86b;
+    display: grid;
+    place-items: center;
+    font-size: 30px;
+    color: #fff;
+    animation: tickPop .55s cubic-bezier(.2, .9, .3, 1.5) both
+}
+
+@keyframes tickPop {
+    0% {
+        transform: scale(0) rotate(-30deg)
+    }
+
+    70% {
+        transform: scale(1.15) rotate(6deg)
+    }
+
+    100% {
+        transform: scale(1) rotate(0)
+    }
+}
+
+.success b {
+    display: block;
+    color: var(--pd);
+    font-size: 16px;
+    margin-bottom: 4px
+}
+
+.success small {
+    color: var(--mut)
+}
+
+/* switch link */
+.switch {
+    text-align: center;
+    font-size: 13px;
+    color: var(--mut);
+    margin-top: 18px
+}
+
+.back {
+    display: inline-block;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--mut);
+    text-decoration: none;
+    transition: color .2s
+}
+
+.back:hover {
+    color: var(--p2)
+}
+
+@media(max-width:480px) {
+    .card {
+        padding: 32px 24px 26px
+    }
+}
