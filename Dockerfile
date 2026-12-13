@@ -7,3 +7,4 @@ COPY img/ img/
 COPY deploy/database.php config.local.php
 COPY schema.sql /opt/sairan/schema.sql
 EXPOSE 80
+

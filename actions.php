@@ -54,7 +54,9 @@ try {
                 query('INSERT INTO users(username,name,phone,role,dept,password_hash) VALUES(?,?,?,?,?,?)',...array_merge($args,[passwordHash($pass)]));
                 $id=(int)$db->lastInsertId();
             }
-            if($signup){
+            if($signup && getenv('SAIRAN_PREVIEW')){
+                $next='login';
+            } elseif($signup){
                 $file=$_FILES['document']??[];
                 check(($file['error']??1)===0 && $file['size']<=2097152 && is_uploaded_file($file['tmp_name']));
                 $mime=(new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);

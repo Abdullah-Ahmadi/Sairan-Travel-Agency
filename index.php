@@ -64,6 +64,9 @@ if(!isset($nav[$page])){http_response_code(403);exit(tr('Access denied|دستر�
 <?php if($me){echo '<strong>'.esc($me['name']).'</strong>';form('logout');finish('Sign out|خروج');} ?></header>
 <nav><?php foreach($nav as $key=>$label): ?><a class="<?=$page===$key?'current':''?>" href="?p=<?=$key?>"><?=tr($label)?></a><?php endforeach ?></nav>
 <main>
+<?php if(getenv('SAIRAN_PREVIEW')): ?>
+<aside><?=tr('Temporary demo · Use fictional details only. Data resets after sleep or redeployment.|نسخه آزمایشی · فقط از معلومات فرضی استفاده کنید. اطلاعات پس از توقف یا نشر مجدد پاک می‌شود.')?></aside>
+<?php endif ?>
 <?php
 if(isset($_SESSION['flash'])){
     echo '<aside role="status">'.tr($_SESSION['flash']).'</aside>';
@@ -81,7 +84,7 @@ if($page==='login' || $page==='signup'){
     if($page==='signup'){
         input('name','Full name|نام کامل');
         input('phone','Phone|شماره تماس','tel');
-        input('document','ID or passport · PDF, JPG, PNG ≤ 2 MB|تذکره یا پاسپورت تا ۲ مگابایت','file');
+        if(!getenv('SAIRAN_PREVIEW')) input('document','ID or passport · PDF, JPG, PNG ≤ 2 MB|تذکره یا پاسپورت تا ۲ مگابایت','file');
     }
     input('password','Password · 10–72 bytes|رمز عبور · ۱۰ تا ۷۲ بایت','password');
     finish($nav[$page]);

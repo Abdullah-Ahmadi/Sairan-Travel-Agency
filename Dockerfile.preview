@@ -1,0 +1,14 @@
+FROM php:8.4-apache AS base
+RUN docker-php-ext-install pdo_mysql \
+    && echo 'session.cookie_secure=1' > /usr/local/etc/php/conf.d/sairan.ini
+WORKDIR /var/www/html
+COPY *.php portal.css ./
+COPY img/ img/
+COPY deploy/database.php config.local.php
+COPY schema.sql /opt/sairan/schema.sql
+EXPOSE 80
+FROM base AS preview
+RUN apt-get update && apt-get install -y --no-install-recommends mariadb-server mariadb-client \
+    && rm -rf /var/lib/apt/lists/*
+COPY deploy/preview.sh /opt/sairan/
+CMD ["bash", "/opt/sairan/preview.sh"]
