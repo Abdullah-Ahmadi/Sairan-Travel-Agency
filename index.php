@@ -1,140 +1,304 @@
 <?php
-define('SAIRAN',true);
-require __DIR__.'/core.php';
-if($page==='document'){
-    $owner=(int)($_GET['id']??0);
-    if(!$admin && (!$me || $owner!=$uid)){http_response_code(403);exit;}
-    $doc=row('SELECT * FROM documents WHERE owner_id=?',$owner);
-    if(!$doc){http_response_code(404);exit;}
-    audit('download',$owner);
-    header('Content-Type: application/octet-stream');
-    header('Content-Disposition: attachment; filename="identity.'.explode('/',$doc['mime'])[1].'"');
-    exit($doc['contents']);
+session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Lax', 'use_strict_mode' => true]);
+$_SESSION['token'] ??= bin2hex(random_bytes(32));
+$post = $_SERVER['REQUEST_METHOD'] === 'POST';
+if ($post && !hash_equals($_SESSION['token'], (string)($_POST['token'] ?? ''))) {
+    http_response_code(403);
+    exit('صفحه را تازه کنید و دوباره تلاش کنید.');
 }
-function form($action,$id=0){
-    echo '<form method="post" enctype="multipart/form-data"><input type="hidden" name="token" value="'.$_SESSION['token'].'">
-    <input type="hidden" name="action" value="'.$action.'"><input type="hidden" name="id" value="'.(int)$id.'">';
+
+$name = $_SESSION['accounts'][$_SESSION['signed_in'] ?? '']['name'] ?? 'ورود';
+$destinations = [
+    1 => 'ایتالیا کولوسیوم رم italy rome',
+    2 => 'مصر اهرام‌های مصر قاهره egypt cairo',
+    3 => 'هند تاج محل آگرا india tajmahal',
+    4 => 'ترکیه استانبول istanbul turkey',
+];
+$filters = [];
+foreach (['where', 'cin', 'cout'] as $key) {
+    $filters[$key] = is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
 }
-function input($key,$label,$type='text',$value='',$required=true){
-    echo '<label>'.tr($label).'<input name="'.$key.'" type="'.$type.'" value="'.esc($value).'"'.($required?' required':'').
-        ($type==='number'?' min="0"':'').'></label>';
+$message = '';
+if (isset($_GET['where']) && $filters['where'] === '') {
+    $message = 'لطفاً یک مقصد وارد کنید.';
+} elseif ($filters['cin'] && $filters['cout'] && $filters['cout'] < $filters['cin']) {
+    $message = 'تاریخ خروج باید بعد از تاریخ ورود باشد.';
 }
-function selectBox($key,$label,$options,$value=null){
-    echo '<label>'.tr($label).'<select name="'.$key.'">';
-    foreach($options as $k=>$v) echo '<option value="'.esc($k).'"'.($k==$value?' selected':'').'>'.esc($v).'</option>';
-    echo '</select></label>';
+foreach ($destinations as $id => $destination) {
+    $visible[$id] = $message !== '' || stripos($destination, $filters['where']) !== false;
 }
-function options($sql){
-    $out=[];
-    foreach(query($sql) as $r) $out[$r['id']]=isset($r['fa'])?titleOf($r):$r['name'];
-    return $out;
+if (!in_array(true, $visible, true)) {
+    $message = 'برای این مقصد پیشنهادی پیدا نشد.';
 }
-function finish($label='Save|ذخیره'){echo '<button>'.tr($label).'</button></form>';}
-function table($labels,$rows){
-    echo '<div class="scroll"><table><thead><tr>';
-    foreach($labels as $l) echo '<th>'.tr($l).'</th>';
-    echo '</tr></thead><tbody>';
-    foreach($rows as $r){
-        echo '<tr>';
-        foreach($r as $v) echo '<td>'.esc($v).'</td>';
-        echo '</tr>';
-    }
-    echo '</tbody></table></div>';
-}
-function docLink($id){
-    if(scalar('SELECT owner_id FROM documents WHERE owner_id=?',$id))
-        echo '<a href="?p=document&id='.$id.'">'.tr('Identity document|سند هویت').'</a>';
-}
-$nav=[$home=>$me?$roles[$role]:'Home|خانه','catalog'=>'Services|خدمات','about'=>'About|درباره ما'];
-if(!$me) $nav+=['login'=>'Sign in|ورود','signup'=>'Register|ثبت نام','forgot'=>'Password help|بازیابی رمز'];
-else {
-    $nav+=['requests'=>'Requests & receipts|درخواست‌ها و رسیدها','profile'=>'Profile|حساب من'];
-    if($admin || $staff) $nav+=['service'=>'Manage services|مدیریت خدمات'];
-    if($admin) $nav+=['user'=>'People|کاربران','department'=>'Departments|بخش‌ها','contract'=>'Contracts|قراردادها','audit'=>'Activity|فعالیت‌ها'];
-    if($admin || $finance) $nav+=['ledger'=>'Accounts|حساب‌ها','debts'=>'Debts|بدهکاری‌ها'];
-}
-if(!isset($nav[$page])){http_response_code(403);exit(tr('Access denied|دسترسی مجاز نیست'));}
 ?>
 <!doctype html>
-<html lang="<?=$lang?>" dir="<?=$lang==='fa'?'rtl':'ltr'?>">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title><?=tr($nav[$page])?> · Sairan</title><link rel="stylesheet" href="portal.css"></head>
-<body><header><a class="brand" href="index.php"><img src="img/logo.jpg" alt=""> <?=tr('Sairan|سیران')?></a>
-<a href="?p=<?=$page?>&lang=<?=$lang==='en'?'fa':'en'?>"><?=$lang==='en'?'فارسی':'English'?></a>
-<?php if($me){echo '<strong>'.esc($me['name']).'</strong>';form('logout');finish('Sign out|خروج');} ?></header>
-<nav><?php foreach($nav as $key=>$label): ?><a class="<?=$page===$key?'current':''?>" href="?p=<?=$key?>"><?=tr($label)?></a><?php endforeach ?></nav>
-<main>
-<?php if(getenv('SAIRAN_PREVIEW')): ?>
-<aside><?=tr('Temporary demo · Use fictional details only. Data resets after sleep or redeployment.|نسخه آزمایشی · فقط از معلومات فرضی استفاده کنید. اطلاعات پس از توقف یا نشر مجدد پاک می‌شود.')?></aside>
-<?php endif ?>
-<?php
-if(isset($_SESSION['flash'])){
-    echo '<aside role="status">'.tr($_SESSION['flash']).'</aside>';
-    unset($_SESSION['flash']);
-}
-if($page==='home' || $page==='about'){
-    echo '<section class="hero"><h1>'.tr('Explore Afghanistan and beyond|افغانستان و جهان را کشف کنید').'</h1><p>'.
-        tr('Sairan Travel Agency · Flights, group tours, visas and transfers|آژانس مسافرتی سیران · پرواز، سفر گروهی، ویزا و ترانسپورت').'</p>
-        <a class="button" href="?p=catalog">'.tr('Explore services|مشاهده خدمات').'</a></section>';
-} else echo '<h1>'.tr($nav[$page]).'</h1>';
-if($page==='forgot') echo '<p>'.tr('Contact your agency manager to verify your identity and reset your password. Change it under Profile after signing in.|برای تأیید هویت و تغییر رمز با مدیر آژانس تماس بگیرید. پس از ورود رمز را در حساب خود تغییر دهید.').'</p>';
-if($page==='login' || $page==='signup'){
-    form($page);
-    input('username','Username|نام کاربری');
-    if($page==='signup'){
-        input('name','Full name|نام کامل');
-        input('phone','Phone|شماره تماس','tel');
-        if(!getenv('SAIRAN_PREVIEW')) input('document','ID or passport · PDF, JPG, PNG ≤ 2 MB|تذکره یا پاسپورت تا ۲ مگابایت','file');
-    }
-    input('password','Password · 10–72 bytes|رمز عبور · ۱۰ تا ۷۲ بایت','password');
-    finish($nav[$page]);
-}
-if($page==='profile'){
-    table(['Name|نام','Username|نام کاربری','Phone|تماس','Role|نقش','Department|بخش'],[[$me['name'],$me['username'],$me['phone'],tr($roles[$role]),$dept?titleOf(row('SELECT * FROM departments WHERE id=?',$dept)):'—']]);
-    docLink($uid);
-    form('password');
-    input('current','Current password|رمز فعلی','password');
-    input('password','New password|رمز جدید','password');
-    finish('Change password|تغییر رمز');
-}
-if($page===$home && $me){
-    $metrics=[];
-    if($admin){
-        $tickets=query("SELECT s.capacity,(SELECT COUNT(*) FROM bookings b WHERE b.service=s.id AND b.status='completed') sold,
-        (SELECT COUNT(*) FROM bookings b WHERE b.service=s.id AND b.status<>'cancelled') reserved,s.active FROM services s WHERE kind IN ('ticket','roundtrip')");
-        $sold=$left=0;
-        foreach($tickets as $r){$sold+=$r['sold'];if($r['active']) $left+=$r['capacity']-$r['reserved'];}
-        $metrics=['Sold tickets|تکت فروخته شده'=>$sold,'Available tickets|تکت باقی‌مانده'=>$left,
-        'Active customers|مشتریان فعال'=>scalar("SELECT COUNT(*) FROM users WHERE role='customer' AND active=1"),
-        'Last month income · AFN|درآمد ماه گذشته · افغانی'=>scalar("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE kind IN ('payment','income') AND DATE_FORMAT(created,'%Y-%m')=DATE_FORMAT(CURRENT_DATE - INTERVAL 1 MONTH,'%Y-%m')")];
-    }
-    foreach($states as $k=>$label) $metrics[$label]=scalar("SELECT COUNT(*) FROM balances WHERE $scope AND status=?",$k);
-    echo '<div class="grid">';
-    foreach($metrics as $label=>$n) echo '<article>'.tr($label).'<h2>'.number_format($n).'</h2></article>';
-    echo '</div>';
-}
-if(in_array($page,['home','catalog','customer'])){
-    echo '<div class="grid">';
-    $filter=$staff?' AND s.dept='.(int)$dept:'';
-    foreach(query("SELECT s.*,capacity-(SELECT COUNT(*) FROM bookings WHERE service=s.id AND status<>'cancelled') available FROM services s WHERE active=1 $filter") as $s){
-        echo '<article><small>'.tr($types[$s['kind']]).'</small><h2>'.esc(titleOf($s)).'</h2><b>'.number_format($s['price']).' AFN</b> · '.$s['available'].' '.tr('left|باقی').'<p>';
-        if(!$me) echo '<a href="?p=login">'.tr('Sign in to book|ورود برای رزرو').'</a>';
-        elseif(!$finance && $s['available']>0){
-            echo '<details><summary>'.tr('Request service|ثبت درخواست').'</summary>';
-            form('book');
-            echo '<input type="hidden" name="service" value="'.$s['id'].'">';
-            if(!$customer) selectBox('customer','Customer|مشتری',options("SELECT id,CONCAT(name,' · ',username) name FROM users WHERE active=1 AND role='customer'"));
-            input('travel','Date|تاریخ','date',date('Y-m-d'));
-            input('details','Destination and details|مقصد و جزئیات');
-            finish('Book|رزرو');
-            echo '</details>';
-        }
-        echo '</article>';
-    }
-    echo '</div>';
-}
-if(in_array($page,['requests','employee','accountant','admin'])) require __DIR__.'/requests.php';
-if(in_array($page,['department','contract','service','user','audit'])) require __DIR__.'/manage.php';
-if(in_array($page,['ledger','debts','accountant'])) require __DIR__.'/finance.php';
-?>
-</main></body></html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <title>سیران – دنیای زیب را با ما کشف کنید</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <nav>
+          <a class="logo" href="index.php"
+            ><img class="logo-img" src="img/logo.jpg" alt="لوگو آژآنس مسافرتی سیران" /><span
+              ><b>سیران</b><small>سفر شما، شور ما</small></span
+            ></a
+          >
+          <div class="menu" id="menu">
+            <a class="on" href="index.php">خانه</a><a href="index.php#deals">پکیج‌های تور</a
+            ><a href="index.php#deals">آخرین لحظه</a><a href="index.php#top-dest">تعطیلات خانوادگی</a
+            ><a href="#">صفحات</a>
+          </div>
+          <div class="nav-r">
+            <a class="pill" href="tel:+18001234567">📞 ۸۰۰ ۱۲۳ ۴۵۶۷+</a
+            ><a class="pill solid" href="login.php">👤 <?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?></a
+            ><button class="burger" id="burger" aria-label="منو">☰</button>
+          </div>
+        </nav>
+        <div class="hero-in">
+          <div class="hero-txt">
+            <h1>دنیای زیبا<br />را با ما<em>کشف کنید</em></h1>
+            <p>
+              بگذارید بهترین سفر زندگی‌تان را برایتان رقم بزنیم. مکان‌های
+              خیره‌کننده جهان را با پکیج‌های انحصاری سفر ما کشف کنید.
+            </p>
+            <a class="btn" href="#deals">همین حالا کشف کنید <i>←</i></a>
+          </div>
+          <div class="cards">
+            <img class="ph s" src="img/band.jpg" alt="مقصد سفر" />
+            <img class="ph m mid" src="img/band.jpg" alt="مقصد سفر" />
+            <img class="ph s" src="img/band.jpg" alt="مقصد سفر" />
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="sheet">
+      <div class="wrap">
+        <form class="search" id="searchForm" method="get" action="index.php#searchForm">
+          <div>
+            <label>📍 مقصد کجاست؟</label
+            ><input id="where" name="where" value="<?= htmlspecialchars($filters['where'], ENT_QUOTES, 'UTF-8') ?>" placeholder="جستجوی مقصد" />
+          </div>
+          <div><label>📅 تاریخ ورود</label><input type="date" id="cin" name="cin" value="<?= htmlspecialchars($filters['cin'], ENT_QUOTES, 'UTF-8') ?>" /></div>
+          <div><label>📅 تاریخ خروج</label><input type="date" id="cout" name="cout" value="<?= htmlspecialchars($filters['cout'], ENT_QUOTES, 'UTF-8') ?>" /></div>
+          <div>
+            <label>👥 مسافران</label
+            ><select>
+              <option>۲ بزرگسال، ۱ کودک</option>
+              <option>۱ بزرگسال</option>
+              <option>۲ بزرگسال</option>
+              <option>خانواده (۴+)</option>
+            </select>
+          </div>
+          <button class="btn" type="submit">🔍 جستجو</button>
+        </form>
+        <div class="ok" id="searchMsg" style="text-align: center"><?= $message ?></div>
+
+        <section id="deals" style="margin-top: 34px">
+          <div class="deals-head">
+            <h2 class="t">🔥 پیشنهادهای داغ</h2>
+            <p class="sub">با پیشنهادهای داغ ما در هزینه‌هایتان صرفه‌جویی کنید</p>
+            <div class="arrows">
+              <button id="prev" aria-label="قبلی">▶</button
+              ><button id="next" aria-label="بعدی">◀</button>
+            </div>
+          </div>
+          <div class="deals" id="deals-row">
+            <article class="deal d1" <?= $visible[1] ? '' : 'style="display:none"' ?>>
+              <img class="img" src="img/band.jpg" alt="کولوسیوم ایتالیا" />
+              <span class="badge">٪۳۰-</span
+              ><button class="heart" aria-label="ذخیره">♥</button>
+              <h4>کولوسیوم ایتالیا</h4>
+              <p>۵ روز / ۴ شب</p>
+              <p>اقامت لوکس | صبحانه</p>
+              <div class="pr">از <b>؋۵۵٬۰۰۰</b> <s>؋۷۷٬۰۰۰</s></div>
+              <a class="btn2" href="deal.php?d=italy">کشف کنید</a>
+            </article>
+            <article class="deal d2" <?= $visible[2] ? '' : 'style="display:none"' ?>>
+              <img class="img" src="img/band.jpg" alt="اهرام‌های مصر" />
+              <span class="badge">٪۲۵-</span
+              ><button class="heart" aria-label="ذخیره">♥</button>
+              <h4>اهرام‌های مصر</h4>
+              <p>۴ روز / ۳ شب</p>
+              <p>هتل ۵ ستاره | صبحانه</p>
+              <div class="pr">از <b>؋۴۴٬۰۰۰</b> <s>؋۶۶٬۰۰۰</s></div>
+              <a class="btn2" href="deal.php?d=egypt">کشف کنید</a>
+            </article>
+            <article class="deal d3" <?= $visible[3] ? '' : 'style="display:none"' ?>>
+              <img class="img" src="img/band.jpg" alt="تاج محل" />
+              <span class="badge">٪۲۰-</span
+              ><button class="heart" aria-label="ذخیره">♥</button>
+              <h4>تاج محل</h4>
+              <p>۳ روز / ۲ شب</p>
+              <p>اقامت لوکس | صبحانه</p>
+              <div class="pr">از <b>؋۳۳٬۰۰۰</b> <s>؋۶۶٬۰۰۰</s></div>
+              <a class="btn2" href="deal.php?d=tajmahal">کشف کنید</a>
+            </article>
+            <article class="deal d4" <?= $visible[4] ? '' : 'style="display:none"' ?>>
+              <img class="img" src="img/band.jpg" alt="مسجد استانبول" />
+              <span class="badge">٪۳۵-</span
+              ><button class="heart" aria-label="ذخیره">♥</button>
+              <h4>مسجد استانبول</h4>
+              <p>۵ روز / ۴ شب</p>
+              <p>هتل ۴ ستاره | صبحانه</p>
+              <div class="pr">از <b>؋۵۵٬۰۰۰</b> <s>؋۷۷٬۰۰۰</s></div>
+              <a class="btn2" href="deal.php?d=istanbul">کشف کنید</a>
+            </article>
+          </div>
+        </section>
+
+        <section id="top-dest" style="margin-top: 44px">
+          <h2 class="t">✈ مقاصد برتر</h2>
+          <p class="sub">
+            مقاصد برتر جهان را مانند هرگز تجربه کنید
+          </p>
+          <div class="dest">
+            <div class="big">
+              <img class="bg" src="img/band.jpg" alt="هران مینار، پاکستان" />
+              <h5>پاکستان</h5>
+              <h6>هران مینار</h6>
+              <p>
+                از مناظر طبیعی خیره‌کننده تا فرهنگ‌های غنی، جذاب‌ترین مکان‌های
+                جهان را کشف کنید. ماجراجویی بعدی شما در انتظار است!
+              </p>
+              <a href="deal.php?d=tajmahal">اکنون کشف کنید</a>
+            </div>
+            <a class="tile" href="deal.php?d=tajmahal"
+              ><img src="img/band.jpg" alt="تاج محل" style="object-position: center" /><b>هند</b
+              ><span>تاج محل</span></a
+            >
+            <a class="tile" href="index.php#deals"
+              ><img src="img/band.jpg" alt="برج ایفل" style="object-position: 30% center" /><b>فرانسه</b
+              ><span>برج ایفل</span></a
+            >
+            <a class="tile" href="deal.php?d=istanbul"
+              ><img src="img/band.jpg" alt="آیا صوفیا" style="object-position: 60% center" /><b>ترکیه</b
+              ><span>آیا صوفیا</span></a
+            >
+            <a class="tile" href="deal.php?d=italy"
+              ><img src="img/band.jpg" alt="کولوسیوم" style="object-position: 40% 60%" /><b>ایتالیا</b
+              ><span>کولوسیوم</span></a
+            >
+            <a class="tile" href="index.php#deals"
+              ><img src="img/band.jpg" alt="برج سی‌ان" style="object-position: 70% 40%" /><b>کانادا</b
+              ><span>برج سی‌ان</span></a
+            >
+            <a class="tile" href="index.php#deals"
+              ><img src="img/band.jpg" alt="معبد وات آرون" style="object-position: 20% 50%" /><b>تایلند</b
+              ><span>معبد وات آرون</span></a
+            >
+          </div>
+          <div class="center">
+            <a class="btn sm" href="#top-dest">مشاهده همه مقاصد <i>←</i></a>
+          </div>
+        </section>
+
+        <section class="why">
+          <h3>🧳 چرا با ما سفر کنید؟</h3>
+          <div class="why-g">
+            <div class="why-c">
+              <span class="ic">🛡</span>
+              <div>
+                <h5>تضمین بهترین قیمت</h5>
+                <p>بهترین قیمت‌ها را بدون هزینه‌های پنهان دریافت کنید.</p>
+              </div>
+            </div>
+            <div class="why-c">
+              <span class="ic">🎧</span>
+              <div>
+                <h5>پشتیبانی ۲۴/۷ مشتریان</h5>
+                <p>ما هر زمان در کنار شما هستیم.</p>
+              </div>
+            </div>
+            <div class="why-c">
+              <span class="ic">🎫</span>
+              <div>
+                <h5>رزرو آسان و سریع</h5>
+                <p>سفر رویایی‌تان را در چند کلیک رزرو کنید.</p>
+              </div>
+            </div>
+            <div class="why-c">
+              <span class="ic">🏅</span>
+              <div>
+                <h5>مورد اعتماد هزاران نفر</h5>
+                <p>به هزاران مسافر راضی در سراسر جهان بپیوندید.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer>
+          <div class="fg">
+            <div>
+              <a class="logo" href="index.php"
+                ><img class="logo-img" src="img/logo.jpg" alt="لوگو آژآنس مسافرتی سیران" /><span
+                  ><b>سیران</b
+                  ><small>سفر شما، شور ما</small></span
+                ></a
+              >
+              <p style="line-height: 1.5; max-width: 200px">
+                با تجربه‌های سفر فراموش‌نشدنی که فقط برای شما ساخته شده‌اند، از
+                زندگی روزمره فاصله بگیرید.
+              </p>
+              <div class="soc">
+                <span>f</span><span>◎</span><span>t</span><span>▶</span
+                ><span>p</span>
+              </div>
+            </div>
+            <div>
+              <h6>لینک‌های سریع</h6>
+              <ul>
+                <li><a href="index.php#deals">پکیج‌های تور</a></li>
+                <li><a href="index.php#deals">آخرین لحظه</a></li>
+                <li><a href="index.php#deals">تعطیلات خانوادگی</a></li>
+                <li><a href="about.php">درباره ما</a></li>
+                <li><a href="mailto:info@seiran.com">تماس با ما</a></li>
+              </ul>
+            </div>
+            <div>
+              <h6>مقاصد برتر</h6>
+              <ul>
+                <li><a href="index.php#top-dest">هند</a></li>
+                <li><a href="index.php#top-dest">ایتالیا</a></li>
+                <li><a href="index.php#top-dest">ترکیه</a></li>
+                <li><a href="index.php#top-dest">تایلند</a></li>
+                <li><a href="index.php#top-dest">کانادا</a></li>
+                <li><a href="index.php#top-dest">فرانسه</a></li>
+              </ul>
+            </div>
+            <div>
+              <h6>تماس با ما</h6>
+              <ul>
+                <li>📞 ۸۰۰ ۱۲۳ ۴۵۶۷+</li>
+                <li>✉ info@seiran.com</li>
+                <li>📍 کابل افغانستان<br /></li>
+              </ul>
+            </div>
+          </div>
+          <div class="copy">
+            <span>© ۲۰۲۴ آژآنس مسافرتی سیران. تمامی حقوق محفوظ است.</span>
+            <div>
+              <a href="#">سیاست حریم خصوصی</a
+              ><a href="#">شرایط و مقررات</a>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </main>
+    <script src="./script.js"></script>
+  </body>
+</html>
