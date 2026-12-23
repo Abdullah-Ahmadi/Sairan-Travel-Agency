@@ -1,15 +1,14 @@
+<?php
+session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Lax', 'use_strict_mode' => true]);
+$manager = !empty($_SESSION['manager']) && ($_SESSION['signed_in'] ?? '') === 'manager';
+?>
 <!doctype html>
 <html lang="fa" dir="rtl">
   <head>
     <meta charset="UTF-8" />
     <title>درباره ما | سیران</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="dashboard/font.css" />
     <link rel="stylesheet" href="about.css" />
   </head>
   <body>
@@ -22,7 +21,7 @@
         >
         <nav>
           <a href="index.php">خانه</a><a href="index.php#deals">پیشنهادها</a
-          ><a href="login.php">ورود</a>
+          ><a href="<?= $manager ? 'dashboard.php' : 'login.php' ?>"><?= $manager ? 'داشبورد مدیریت' : (isset($_SESSION['signed_in']) ? 'حساب من' : 'ورود') ?></a>
         </nav>
       </div>
     </header>

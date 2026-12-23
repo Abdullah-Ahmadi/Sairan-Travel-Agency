@@ -7,8 +7,9 @@ if ($post && !hash_equals($_SESSION['token'], (string)($_POST['token'] ?? ''))) 
     exit('صفحه را تازه کنید و دوباره تلاش کنید.');
 }
 
+$offers = require __DIR__.'/offers.php';
 $deal = $_GET['d'] ?? 'italy';
-if (!in_array($deal, ['italy', 'egypt', 'tajmahal', 'istanbul'], true)) {
+if (!is_string($deal) || !isset($offers[$deal])) {
     $deal = 'italy';
 }
 $reviews = $_SESSION['reviews'][$deal] ?? [];
@@ -33,12 +34,7 @@ if ($post) {
     <meta charset="UTF-8" />
     <title>جزئیات سفر | سیران</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="dashboard/font.css" />
     <link rel="stylesheet" href="deal.css" />
   </head>
   <body>
@@ -49,6 +45,9 @@ if ($post) {
             ><b>سیران</b><small>سفر شما، شور ما</small></span
           ></a
         >
+        <?php if (!empty($_SESSION['manager']) && ($_SESSION['signed_in'] ?? '') === 'manager'): ?>
+        <a class="back" href="dashboard.php?page=tours">مدیریت تورها</a>
+        <?php endif ?>
         <a class="back" href="index.php#deals">→ بازگشت به پیشنهادها</a>
       </div>
     </header>
@@ -68,6 +67,9 @@ if ($post) {
       <section class="info">
         <h2>📋 اطلاعات سفر</h2>
         <div class="info-g" id="infoGrid"></div>
+        <?php if (!empty($_SESSION['manager']) && ($_SESSION['signed_in'] ?? '') === 'manager'): ?>
+          <a class="book-offer" href="dashboard.php?page=reservations&amp;new=1&amp;offer=<?= $deal ?>">ثبت رزرو برای این سفر</a>
+        <?php endif ?>
       </section>
 
       <section class="reviews">
@@ -112,70 +114,18 @@ if ($post) {
     </footer>
 
     <script>
-      const DEALS = {
-        italy: {
-          title: 'کولوسیوم ایتالیا',
-          days: '۵ روز / ۴ شب', badge: '٪۳۰-', price: '؋۵۵٬۰۰۰', old: '؋۷۷٬۰۰۰', alt: 'کولوسیوم ایتالیا',
-          info: [
-            ['📅 مدت سفر', '۵ روز / ۴ شب'],
-            ['🏨 اقامت', 'هتل ۴ ستاره + صبحانه'],
-            ['✈️ پرواز', 'رفت و برگشت + ترانسفر فرودگاهی'],
-            ['🗺 گشت‌ها', 'کولوسیوم، واتیکان، برج پیزا'],
-            ['🍽 غذا', '۳ وعده در روز'],
-            ['🛡 بیمه', 'بیمه مسافرتی کامل'],
-          ],
-        },
-        egypt: {
-          title: 'اهرام‌های مصر',
-          days: '۴ روز / ۳ شب', badge: '٪۲۵-', price: '؋۴۴٬۰۰۰', old: '؋۶۶٬۰۰۰', alt: 'اهرام‌های مصر',
-          info: [
-            ['📅 مدت سفر', '۴ روز / ۳ شب'],
-            ['🏨 اقامت', 'هتل ۵ ستاره overlooking نیل'],
-            ['✈️ پرواز', 'رفت و برگشت + ترانسفر'],
-            ['🗺 گشت‌ها', 'اهرام گیزه، ابوالهول، موزه مصری'],
-            ['🍽 غذا', '۲ وعده در روز + یک شام محلی'],
-            ['🛡 بیمه', 'بیمه مسافرتی کامل'],
-          ],
-        },
-        tajmahal: {
-          title: 'تاج محل',
-          days: '۳ روز / ۲ شب', badge: '٪۲۰-', price: '؋۳۳٬۰۰۰', old: '؋۶۶٬۰۰۰', alt: 'تاج محل',
-          info: [
-            ['📅 مدت سفر', '۳ روز / ۲ شب'],
-            ['🏨 اقامت', 'هتل لوکس با ویو باغ مغل'],
-            ['✈️ پرواز', 'رفت و برگشت'],
-            ['🗺 گشت‌ها', 'تاج محل، قلعه آگرا، فاتح‌پور سیکری'],
-            ['🍽 غذا', '۲ وعده در روز'],
-            ['🛡 بیمه', 'بیمه مسافرتی کامل'],
-          ],
-        },
-        istanbul: {
-          title: 'مسجد استانبول',
-          days: '۵ روز / ۴ شب', badge: '٪۳۵-', price: '؋۵۵٬۰۰۰', old: '؋۷۷٬۰۰۰', alt: 'مسجد استانبول',
-          info: [
-            ['📅 مدت سفر', '۵ روز / ۴ شب'],
-            ['🏨 اقامت', 'هتل ۴ ستاره در منطقه سلطان احمد'],
-            ['✈️ پرواز', 'رفت و برگشت + ترانسفر'],
-            ['🗺 گشت‌ها', 'مسجد آبی، ایا صوفیا، بازار بزرگ'],
-            ['🍽 غذا', '۳ وعده در روز شامل صبحانه ترکی'],
-            ['🛡 بیمه', 'بیمه مسافرتی کامل'],
-          ],
-        },
-      };
-
       const BASE_REVIEWS = [
         { name: 'احمد کریمی', stars: 5, text: 'سفر فوق‌العاده‌ای بود! برنامه‌ریزی دقیق و راهنمایان حرفه‌ای. حتماً دوباره با سیران سفر می‌کنم.' },
         { name: 'مریم احمدی', stars: 5, text: 'قیمت مناسب و خدمات عالی. اقامتگاه تمیز و کارکنان خیلی مهمان‌نواز بودند.' },
         { name: 'فاطمه نوری', stars: 4, text: 'تجربه خوبی بود، فقط ای کاش زمان بیشتری برای گشت آزاد داشتیم. در کل راضی هستم.' },
       ];
 
-      const key = <?= json_encode($deal) ?>;
-      const d = DEALS[key];
+      const d = <?= json_encode($offers[$deal], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
 
       document.title = d.title + ' | سیران';
       document.getElementById('badge').textContent = d.badge;
       document.getElementById('title').textContent = d.title;
-      document.getElementById('meta').textContent = d.days + ' • با breakfast و پرواز رفت و برگشت';
+      document.getElementById('meta').textContent = d.days + ' • با صبحانه و پرواز رفت و برگشت';
       document.getElementById('price').textContent = d.price;
       document.getElementById('old').textContent = d.old;
       document.querySelector('.hero img').alt = d.alt;

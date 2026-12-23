@@ -447,3 +447,14 @@ a {
         padding: 16px
     }
 }
+
+.book-offer {
+    display: inline-block;
+    margin-top: 16px;
+    background: var(--p);
+    color: white;
+    padding: 10px 22px;
+    border-radius: 24px;
+    font-weight: 700;
+}
+.top .wrap { flex-wrap: wrap; gap: 10px }

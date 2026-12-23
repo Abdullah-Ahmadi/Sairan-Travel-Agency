@@ -17,23 +17,37 @@ function old($key) {
 
 $identifier = $post ? value('user') : ($_SESSION['remember'] ?? '');
 if ($post && isset($_POST['logout'])) {
-    unset($_SESSION['signed_in']);
+    unset($_SESSION['signed_in'], $_SESSION['manager'], $_SESSION['office']);
     session_regenerate_id(true);
     header('Location: index.php', true, 303);
     exit;
 }
 if ($post) {
+    $managerHash = getenv('SAIRAN_MANAGER_HASH');
+    if (!$managerHash && is_file(__DIR__ . '/config.local.php')) {
+        $managerHash = require __DIR__ . '/config.local.php';
+    }
+    if ($identifier === 'manager' && $managerHash && is_string($_POST['pass'] ?? null)
+        && password_verify($_POST['pass'], $managerHash)) {
+        session_regenerate_id(true);
+        $_SESSION['signed_in'] = 'manager';
+        $_SESSION['manager'] = true;
+        $_SESSION['remember'] = isset($_POST['remember']) ? $identifier : '';
+        header('Location: dashboard.php', true, 303);
+        exit;
+    }
     $email = $_SESSION['phones'][$identifier] ?? strtolower($identifier);
     $account = $_SESSION['accounts'][$email] ?? null;
     if ($account && is_string($_POST['pass'] ?? null) &&
         password_verify($_POST['pass'], $account['password'])) {
         session_regenerate_id(true);
+        unset($_SESSION['manager'], $_SESSION['office']);
         $_SESSION['signed_in'] = $email;
         $_SESSION['remember'] = isset($_POST['remember']) ? $identifier : '';
         header('Location: index.php', true, 303);
         exit;
     }
-    $error = 'شماره تماس، ایمیل یا رمز عبور اشتباه است.';
+    $error = 'مشخصات ورود یا رمز عبور اشتباه است.';
 }
 ?>
 <!doctype html>
@@ -42,12 +56,7 @@ if ($post) {
     <meta charset="UTF-8" />
     <title>ورود | سیران</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="dashboard/font.css" />
     <link rel="stylesheet" href="auth.css" />
   </head>
   <body>
@@ -68,6 +77,9 @@ if ($post) {
       </div>
 
       <?php if (isset($_SESSION['signed_in'])): ?>
+      <?php if (!empty($_SESSION['manager'])): ?>
+      <p class="switch"><a href="dashboard.php">ورود به داشبورد مدیریت</a></p>
+      <?php endif ?>
       <form method="post">
         <input type="hidden" name="token" value="<?= $_SESSION['token'] ?>">
         <button class="btn" name="logout" value="1">خروج از حساب</button>
@@ -77,7 +89,7 @@ if ($post) {
         <input type="hidden" name="token" value="<?= $_SESSION['token'] ?>">
         <div class="field">
           <input type="text" id="user" name="user" value="<?= htmlspecialchars($identifier, ENT_QUOTES, 'UTF-8') ?>" placeholder=" " required />
-          <label for="user">شماره تلفن یا ایمیل</label>
+          <label for="user">ایمیل، شماره تلفن یا نام کاربری</label>
         </div>
         <div class="field">
           <input type="password" id="pass" name="pass" placeholder=" " required />

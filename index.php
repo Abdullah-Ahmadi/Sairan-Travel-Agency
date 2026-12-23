@@ -7,7 +7,8 @@ if ($post && !hash_equals($_SESSION['token'], (string)($_POST['token'] ?? ''))) 
     exit('صفحه را تازه کنید و دوباره تلاش کنید.');
 }
 
-$name = $_SESSION['accounts'][$_SESSION['signed_in'] ?? '']['name'] ?? 'ورود';
+$manager = !empty($_SESSION['manager']) && ($_SESSION['signed_in'] ?? '') === 'manager';
+$name = $manager ? 'داشبورد مدیریت' : ($_SESSION['accounts'][$_SESSION['signed_in'] ?? '']['name'] ?? 'ورود');
 $destinations = [
     1 => 'ایتالیا کولوسیوم رم italy rome',
     2 => 'مصر اهرام‌های مصر قاهره egypt cairo',
@@ -40,12 +41,7 @@ if (!in_array(true, $visible, true)) {
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="dashboard/font.css" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -60,11 +56,11 @@ if (!in_array(true, $visible, true)) {
           <div class="menu" id="menu">
             <a class="on" href="index.php">خانه</a><a href="index.php#deals">پکیج‌های تور</a
             ><a href="index.php#deals">آخرین لحظه</a><a href="index.php#top-dest">تعطیلات خانوادگی</a
-            ><a href="#">صفحات</a>
+            ><a href="about.php">درباره ما</a>
           </div>
           <div class="nav-r">
             <a class="pill" href="tel:+18001234567">📞 ۸۰۰ ۱۲۳ ۴۵۶۷+</a
-            ><a class="pill solid" href="login.php">👤 <?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?></a
+            ><a class="pill solid" href="<?= $manager ? 'dashboard.php' : 'login.php' ?>">👤 <?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?></a
             ><button class="burger" id="burger" aria-label="منو">☰</button>
           </div>
         </nav>

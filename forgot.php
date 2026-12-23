@@ -26,7 +26,7 @@ if ($post) {
         $error = 'رمز عبور باید حداقل ۶ حرف و حداکثر ۷۲ بایت باشد.';
     } else {
         $_SESSION['accounts'][$email]['password'] = password_hash($password, PASSWORD_DEFAULT);
-        unset($_SESSION['signed_in']);
+        unset($_SESSION['signed_in'], $_SESSION['manager'], $_SESSION['office']);
         session_regenerate_id(true);
         header('Location: login.php', true, 303);
         exit;
@@ -39,12 +39,7 @@ if ($post) {
     <meta charset="UTF-8" />
     <title>بازیابی رمز عبور | سیران</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="dashboard/font.css" />
     <link rel="stylesheet" href="auth.css" />
   </head>
   <body>

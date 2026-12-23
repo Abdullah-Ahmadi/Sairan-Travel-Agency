@@ -1,4 +1,5 @@
 FROM php:8.4-apache
 WORKDIR /var/www/html
-COPY *.php *.css script.js ./
+COPY about.php dashboard.php deal.php forgot.php index.php login.php offers.php signup.php *.css script.js ./
 COPY img/ img/
+COPY dashboard/ dashboard/
